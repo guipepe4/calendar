@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Agenda</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+    <link href="{{ url_for('static', filename='calendar.css') }}" rel="stylesheet">
+</head>
+<body>
+    <div class="calendar-container">
+        <!-- Calendar Header -->
+        <div class="calendar-header">
+            <a href="{{ url_for('index', year=previous_year, month=previous_month) }}" class="btn btn-outline-primary">Anterior</a>
+            <div class="text-center flex-column">
+                <h2 class="mb-2">{{ month_name }} {{ year }}</h2>
+                <a href="{{ url_for('index') }}" class="btn btn-sm btn-outline-secondary">Hoje</a>
+            </div>
+            <a href="{{ url_for('index', year=next_year, month=next_month) }}" class="btn btn-outline-primary">Proximo</a>
+        </div>
+
+        <!-- Calendar Grid -->
+        <div class="calendar-grid">
+            <!-- Week Days -->
+            {% for day in ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sab'] %}
+                <div class="calendar-day-header">{{ day }}</div>
+            {% endfor %}
+
+            <!-- Empty spaces before first day -->
+            {% for _ in range(first_day_of_week) %}
+                <div class="calendar-day"></div>
+            {% endfor %}
+
+            <!-- Month Days -->
+            {% for day in range(1, days_in_month + 1) %}
+                <a href="{{ url_for('day_detail', year=year, month=month, day=day) }}"
+                   class="calendar-day
+                          {{ 'has-notes' if day in days_with_notes else '' }}
+                          {{ 'has-expenses' if day in days_with_expenses else '' }}
+                          {{ 'today' if current_day and day == current_day else '' }}">
+                    {{ day }}
+                    {% if favorite_notes_by_day and day in favorite_notes_by_day %}
+                        <div class="tooltip-custom">
+                            {% for note in favorite_notes_by_day[day] %}
+                                <div class="mb-2">
+                                    <strong>{{ note.time }}</strong>
+                                    <p class="mb-0 text-muted small">{{ note.content }}</p>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+                </a>
+            {% endfor %}
+        </div>
+
+        <!-- Year Navigation -->
+        <div class="year-navigation mt-4 mb-4 d-flex justify-content-center gap-3">
+            <a href="{{ url_for('index', year=year-1, month=month) }}" class="btn btn-outline-secondary">
+                <i class="bi bi-chevron-left"></i> {{ year-1 }}
+            </a>
+            <span class="btn btn-secondary disabled">{{ year }}</span>
+            <a href="{{ url_for('index', year=year+1, month=month) }}" class="btn btn-outline-secondary">
+                {{ year+1 }} <i class="bi bi-chevron-right"></i>
+            </a>
+        </div>
+
+        <!-- Expense Summary -->
+        <div class="mt-4">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center"
+                     role="button"
+                     data-bs-toggle="collapse"
+                     data-bs-target="#expensesSummary">
+                    <h5 class="mb-0">📊 Resumo de Despesas</h5>
+                    <span class="text-primary">Clique para expandir</span>
+                </div>
+
+                <div class="collapse" id="expensesSummary">
+                    <div class="card-body">
+                        <div class="row">
+                            <!-- Monthly Total -->
+                            <div class="col-md-4 mb-3">
+                                <div class="d-flex flex-column">
+                                    <span class="text-muted">Total do Mês</span>
+                                    <h3 class="text-primary mb-0 fw-bold">R$ {{ "%.2f"|format(monthly_total) }}</h3>
+                                </div>
+                            </div>
+
+                            <!-- Categories -->
+                            <div class="col-md-8">
+                                <h6 class="text-muted mb-3">Por Categoria</h6>
+                                <div class="row">
+                                    {% for expense in expenses_by_category %}
+                                        <div class="col-md-6 mb-3">
+                                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                                <span>{{ expense[0] }}</span>
+                                                <span class="ms-2">R$ {{ "%.2f"|format(expense[1]) }}</span>
+                                            </div>
+                                            <div class="progress" style="height: 6px;">
+                                                <div class="progress-bar bg-primary"
+                                                     role="progressbar"
+                                                     style="width: {{ (expense[1]/monthly_total*100) if monthly_total > 0 else 0 }}%"
+                                                     aria-valuenow="{{ expense[1] }}"
+                                                     aria-valuemin="0"
+                                                     aria-valuemax="{{ monthly_total }}">
+                                                </div>
+                                            </div>
+                                        </div>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Month Comparison -->
+        <div class="card mt-4">
+            <div class="card-header d-flex justify-content-between align-items-center"
+                 role="button"
+                 data-bs-toggle="collapse"
+                 data-bs-target="#expensesComparison">
+                <h5 class="mb-0">📈 Comparativo de Despesas</h5>
+                <span class="text-primary">Clique para expandir</span>
+            </div>
+            <div class="collapse" id="expensesComparison">
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <h6>Comparativo Anual - {{ month_name }}</h6>
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <span>{{ year }}</span>
+                                <strong>R$ {{ "%.2f"|format(monthly_total) }}</strong>
+                            </div>
+                            <div class="d-flex justify-content-between align-items-center mb-3">
+                                <span>{{ year-1 }}</span>
+                                <strong>R$ {{ "%.2f"|format(prev_year_total) }}</strong>
+                            </div>
+                            {% if prev_year_total > 0 %}
+                                {% set percentage_diff = ((monthly_total - prev_year_total) / prev_year_total * 100) %}
+                                <div class="alert {{ 'alert-success' if percentage_diff < 0 else 'alert-warning' }} mb-0">
+                                    {{ "%.1f"|format(percentage_diff|abs) }}%
+                                    {{ "menor" if percentage_diff < 0 else "maior" }}
+                                    que no mesmo mês do ano anterior
+                                </div>
+                            {% endif %}
+
+                            <!-- Yearly Comparison -->
+                            <h6 class="mt-4">Comparativo Anual</h6>
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <span>Total {{ year }}</span>
+                                <strong>R$ {{ "%.2f"|format(current_year_total) }}</strong>
+                            </div>
+                            <div class="d-flex justify-content-between align-items-center mb-3">
+                                <span>Total {{ year-1 }}</span>
+                                <strong>R$ {{ "%.2f"|format(prev_full_year_total) }}</strong>
+                            </div>
+                            {% if prev_full_year_total > 0 %}
+                                {% set yearly_percentage_diff = ((current_year_total - prev_full_year_total) / prev_full_year_total * 100) %}
+                                <div class="alert {{ 'alert-success' if yearly_percentage_diff < 0 else 'alert-warning' }} mb-0">
+                                    {{ "%.1f"|format(yearly_percentage_diff|abs) }}%
+                                    {{ "menor" if yearly_percentage_diff < 0 else "maior" }}
+                                    que no ano anterior (até agora)
+                                </div>
+                            {% endif %}
+                        </div>
+                        <div class="col-md-6">
+                            <h6>Evolução Anual</h6>
+                            <div style="height: 200px;">
+                                <canvas id="yearlyComparisonChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        // Yearly comparison chart
+        const ctx = document.getElementById('yearlyComparisonChart').getContext('2d');
+        new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'],
+                datasets: [{
+                    label: '{{ year }}',
+                    data: {{ current_year_totals|tojson|safe }},
+                    borderColor: 'rgb(75, 192, 192)',
+                    tension: 0.1,
+                    spanGaps: true,
+                    segment: {
+                        borderColor: ctx => ctx.p0.parsed.y || ctx.p1.parsed.y ? undefined : 'transparent'
+                    }
+                }, {
+                    label: '{{ year-1 }}',
+                    data: {{ prev_years_totals|tojson|safe }},
+                    borderColor: 'rgb(201, 203, 207)',
+                    tension: 0.1,
+                    spanGaps: true,
+                    segment: {
+                        borderColor: ctx => ctx.p0.parsed.y || ctx.p1.parsed.y ? undefined : 'transparent'
+                    }
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'bottom'
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        ticks: {
+                            callback: function(value) {
+                                return 'R$ ' + value.toFixed(2);
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    </script>
+</body>
+</html>
