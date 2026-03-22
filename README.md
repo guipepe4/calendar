@@ -1,7 +1,5 @@
 # Finance Calendar
 
-#### Video Demo:  <(https://youtu.be/eZjpEIA6KH8)>
-
 #### Description:
 
 A web application for personal usage, combining a calendar interface with expense tracking functionality.
